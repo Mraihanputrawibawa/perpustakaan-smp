@@ -26,10 +26,13 @@ class ReportController extends Controller
             'dipinjam' => (clone $base)->whereNull('returned_at')->count(),
             'terlambat' => (clone $base)->whereNull('returned_at')->whereDate('due_date', '<', today())->count(),
             'total_denda' => (int) (clone $base)->sum('fine_amount'),
-            'by_category' => (clone $base)->join('books', 'books.id', '=', 'loans.book_id')
+            // reorder(): buang ORDER BY borrowed_at dari filtered() — PostgreSQL
+            // menolak ORDER BY kolom di luar GROUP BY (SQLite membiarkannya).
+            'by_category' => (clone $base)->reorder()->join('books', 'books.id', '=', 'loans.book_id')
                 ->join('categories', 'categories.id', '=', 'books.category_id')
-                ->selectRaw('categories.name, count(*) as total')->groupBy('categories.name')->pluck('total', 'categories.name'),
-            'top_books' => (clone $base)->join('books', 'books.id', '=', 'loans.book_id')
+                ->selectRaw('categories.name, count(*) as total')->groupBy('categories.name')
+                ->orderByDesc('total')->pluck('total', 'categories.name'),
+            'top_books' => (clone $base)->reorder()->join('books', 'books.id', '=', 'loans.book_id')
                 ->selectRaw('books.title, count(*) as total')->groupBy('books.title')
                 ->orderByDesc('total')->limit(5)->pluck('total', 'books.title'),
         ];
